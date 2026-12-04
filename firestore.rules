@@ -1,0 +1,548 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny all documents
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPrivateLinkId(id) {
+      return id is string && id.size() >= 10 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isPrimaryOwner() {
+      return isVerifiedUser() &&
+        request.auth.token.email == 'pgnane002@gmail.com';
+    }
+
+    function isVerifiedAppOwner() {
+      return isPrimaryOwner() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/appOwners/$(request.auth.uid))
+      );
+    }
+
+    function isValidBoundedStringList(arr, maxItems, maxItemLen) {
+      return arr is list &&
+        arr.size() <= maxItems &&
+        (arr.size() == 0 || (arr[0] is string && arr[0].size() <= maxItemLen));
+    }
+
+    function isValidHttpsUrl(url, maxLen) {
+      return url is string &&
+        url.size() >= 10 &&
+        url.size() <= maxLen &&
+        url.matches('^https://[a-zA-Z0-9.\\-]+(:[0-9]{1,5})?(/.*)?$');
+    }
+
+    function isValidAiStudioUrl(url) {
+      return url is string &&
+        url.size() >= 25 &&
+        url.size() <= 400 &&
+        url.matches('^https://aistudio\\.google\\.com(/.*)?$');
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'userId',
+          'displayName',
+          'email',
+          'preferredLanguage',
+          'totalSavedSessions',
+          'totalDownloadedPlaces',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.userId is string && isValidId(data.userId) && data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 200)) &&
+        (!('preferredLanguage' in data) || (data.preferredLanguage is string && data.preferredLanguage in ['te-IN', 'en-IN', 'sa-IN'])) &&
+        (!('totalSavedSessions' in data) || (data.totalSavedSessions is int && data.totalSavedSessions >= 0 && data.totalSavedSessions <= 100000)) &&
+        (!('totalDownloadedPlaces' in data) || (data.totalDownloadedPlaces is int && data.totalDownloadedPlaces >= 0 && data.totalDownloadedPlaces <= 50000)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSavedSession(data, userId, sessionId) {
+      return data.keys().hasAll(['sessionId', 'ownerId', 'title', 'mode', 'summary', 'turnCount', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'sessionId',
+          'ownerId',
+          'title',
+          'mode',
+          'placeName',
+          'latitude',
+          'longitude',
+          'summary',
+          'turnsText',
+          'keyFacts',
+          'fileNames',
+          'turnCount',
+          'audioDurationSec',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.sessionId is string && isValidId(data.sessionId) && data.sessionId == sessionId &&
+        data.ownerId is string && isValidId(data.ownerId) && data.ownerId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.mode is string && data.mode in ['normal', 'walking', 'navigation', 'music'] &&
+        (!('placeName' in data) || (data.placeName is string && data.placeName.size() <= 240)) &&
+        (!('latitude' in data) || (data.latitude is number && data.latitude >= -90 && data.latitude <= 90)) &&
+        (!('longitude' in data) || (data.longitude is number && data.longitude >= -180 && data.longitude <= 180)) &&
+        data.summary is string && data.summary.size() <= 4000 &&
+        (!('turnsText' in data) || (data.turnsText is string && data.turnsText.size() <= 24000)) &&
+        (!('keyFacts' in data) || isValidBoundedStringList(data.keyFacts, 25, 300)) &&
+        (!('fileNames' in data) || isValidBoundedStringList(data.fileNames, 30, 180)) &&
+        data.turnCount is int && data.turnCount >= 0 && data.turnCount <= 50000 &&
+        (!('audioDurationSec' in data) || (data.audioDurationSec is number && data.audioDurationSec >= 0 && data.audioDurationSec <= 86400)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDirectionalViews(views) {
+      return views is map &&
+        views.keys().hasOnly(['north', 'east', 'south', 'west', 'center']) &&
+        (!('north' in views) || (views.north is string && views.north.size() <= 1500)) &&
+        (!('east' in views) || (views.east is string && views.east.size() <= 1500)) &&
+        (!('south' in views) || (views.south is string && views.south.size() <= 1500)) &&
+        (!('west' in views) || (views.west is string && views.west.size() <= 1500)) &&
+        (!('center' in views) || (views.center is string && views.center.size() <= 1500));
+    }
+
+    function isValidOfflinePlacePack(data, userId, placeId) {
+      return data.keys().hasAll([
+          'placeId',
+          'ownerId',
+          'name',
+          'centerLat',
+          'centerLon',
+          'radiusMeters',
+          'overviewTe',
+          'contentHash',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'placeId',
+          'ownerId',
+          'name',
+          'address',
+          'centerLat',
+          'centerLon',
+          'radiusMeters',
+          'overviewTe',
+          'overviewEn',
+          'ambientAudioNotes',
+          'landmarks',
+          'hazards',
+          'directionalViews',
+          'contentHash',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.placeId is string && isValidId(data.placeId) && data.placeId == placeId &&
+        data.ownerId is string && isValidId(data.ownerId) && data.ownerId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 180 &&
+        (!('address' in data) || (data.address is string && data.address.size() <= 300)) &&
+        data.centerLat is number && data.centerLat >= -90 && data.centerLat <= 90 &&
+        data.centerLon is number && data.centerLon >= -180 && data.centerLon <= 180 &&
+        data.radiusMeters is number && data.radiusMeters >= 15 && data.radiusMeters <= 5000 &&
+        data.overviewTe is string && data.overviewTe.size() >= 1 && data.overviewTe.size() <= 4000 &&
+        (!('overviewEn' in data) || (data.overviewEn is string && data.overviewEn.size() <= 4000)) &&
+        (!('ambientAudioNotes' in data) || (data.ambientAudioNotes is string && data.ambientAudioNotes.size() <= 1500)) &&
+        (!('landmarks' in data) || isValidBoundedStringList(data.landmarks, 30, 220)) &&
+        (!('hazards' in data) || isValidBoundedStringList(data.hazards, 20, 220)) &&
+        (!('directionalViews' in data) || isValidDirectionalViews(data.directionalViews)) &&
+        data.contentHash is string && data.contentHash.size() >= 8 && data.contentHash.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAppOwner(data, ownerUid) {
+      return data.keys().hasAll(['ownerId', 'displayName', 'addedByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'email',
+          'displayName',
+          'addedByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.ownerId is string && isValidId(data.ownerId) && data.ownerId == ownerUid &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 200)) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.addedByUid is string && isValidId(data.addedByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPublicAppSettings(data) {
+      return data.keys().hasAll([
+          'configId',
+          'appTitle',
+          'publicAppUrl',
+          'accentTheme',
+          'updatedByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'configId',
+          'appTitle',
+          'welcomeBannerTe',
+          'publicAppUrl',
+          'accentTheme',
+          'customSystemPrompt',
+          'voiceRate',
+          'activeInviteCode',
+          'privateLinkOnly',
+          'updatedByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.configId == 'settings' &&
+        data.appTitle is string && data.appTitle.size() >= 1 && data.appTitle.size() <= 140 &&
+        (!('welcomeBannerTe' in data) || (data.welcomeBannerTe is string && data.welcomeBannerTe.size() <= 600)) &&
+        isValidHttpsUrl(data.publicAppUrl, 300) &&
+        data.accentTheme is string && data.accentTheme in ['amber', 'emerald', 'sky', 'violet'] &&
+        (!('customSystemPrompt' in data) || (data.customSystemPrompt is string && data.customSystemPrompt.size() <= 2500)) &&
+        (!('voiceRate' in data) || (data.voiceRate is number && data.voiceRate >= 0.6 && data.voiceRate <= 1.8)) &&
+        (!('activeInviteCode' in data) || (data.activeInviteCode is string && (data.activeInviteCode.size() == 0 || isValidPrivateLinkId(data.activeInviteCode)))) &&
+        (!('privateLinkOnly' in data) || (data.privateLinkOnly is bool)) &&
+        data.updatedByUid is string && isValidId(data.updatedByUid) && data.updatedByUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOwnerStudioConfig(data) {
+      return data.keys().hasAll([
+          'configId',
+          'aiStudioUrl',
+          'updatedByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'configId',
+          'aiStudioUrl',
+          'lastChangePrompt',
+          'updatedByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.configId == 'ownerStudio' &&
+        isValidAiStudioUrl(data.aiStudioUrl) &&
+        (!('lastChangePrompt' in data) || (data.lastChangePrompt is string && data.lastChangePrompt.size() <= 4000)) &&
+        data.updatedByUid is string && isValidId(data.updatedByUid) && data.updatedByUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOwnerModificationRequest(data, reqId) {
+      return data.keys().hasAll([
+          'reqId',
+          'ownerId',
+          'promptText',
+          'targetKind',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'reqId',
+          'ownerId',
+          'ownerEmail',
+          'promptText',
+          'appliedSummary',
+          'targetKind',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.reqId is string && isValidId(data.reqId) && data.reqId == reqId &&
+        data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid &&
+        (!('ownerEmail' in data) || (data.ownerEmail is string && data.ownerEmail.size() <= 200)) &&
+        data.promptText is string && data.promptText.size() >= 1 && data.promptText.size() <= 4000 &&
+        (!('appliedSummary' in data) || (data.appliedSummary is string && data.appliedSummary.size() <= 1200)) &&
+        data.targetKind is string && data.targetKind in ['live_settings', 'ai_studio_prompt'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateAccessLink(data, linkId) {
+      return data.keys().hasAll([
+          'linkId',
+          'label',
+          'isActive',
+          'targetUrl',
+          'createdByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'linkId',
+          'label',
+          'isActive',
+          'customGreetingTe',
+          'targetUrl',
+          'createdByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.linkId is string && isValidPrivateLinkId(data.linkId) && data.linkId == linkId &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 120 &&
+        data.isActive is bool &&
+        (!('customGreetingTe' in data) || (data.customGreetingTe is string && data.customGreetingTe.size() <= 600)) &&
+        isValidHttpsUrl(data.targetUrl, 400) &&
+        data.createdByUid is string && isValidId(data.createdByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Connection check document (read-only ping for signed-in users)
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
+    // Verified App Owners Registry (Owner-only read/write; co-owners looked up via get())
+    match /appOwners/{ownerUid} {
+      allow get: if isValidId(ownerUid) && isVerifiedAppOwner();
+      allow list: if isVerifiedAppOwner() && existing().ownerId is string;
+      allow create: if isValidId(ownerUid) &&
+        isVerifiedAppOwner() &&
+        isValidAppOwner(incoming(), ownerUid) &&
+        incoming().addedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(ownerUid) &&
+        isVerifiedAppOwner() &&
+        isValidAppOwner(incoming(), ownerUid) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().addedByUid == existing().addedByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'updatedAt']);
+      allow delete: if isValidId(ownerUid) && isVerifiedAppOwner();
+    }
+
+    // Live Public App Settings (anyone can get 'settings' so shared link works for everyone; ONLY owners can modify)
+    // Owner Studio Config (strictly owner-only for Google AI Studio workspace)
+    match /appConfig/{configId} {
+      allow get: if configId == 'settings' || (configId == 'ownerStudio' && isVerifiedAppOwner());
+      allow create: if isVerifiedAppOwner() && (
+        (configId == 'settings' &&
+          isValidPublicAppSettings(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time) ||
+        (configId == 'ownerStudio' &&
+          isValidOwnerStudioConfig(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time)
+      );
+      allow update: if isVerifiedAppOwner() && (
+        (configId == 'settings' &&
+          isValidPublicAppSettings(incoming()) &&
+          incoming().configId == existing().configId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'appTitle',
+            'welcomeBannerTe',
+            'publicAppUrl',
+            'accentTheme',
+            'customSystemPrompt',
+            'voiceRate',
+            'activeInviteCode',
+            'privateLinkOnly',
+            'updatedByUid',
+            'updatedAt'
+          ])) ||
+        (configId == 'ownerStudio' &&
+          isValidOwnerStudioConfig(incoming()) &&
+          incoming().configId == existing().configId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'aiStudioUrl',
+            'lastChangePrompt',
+            'updatedByUid',
+            'updatedAt'
+          ]))
+      );
+      allow delete: if (configId == 'settings' || configId == 'ownerStudio') && isVerifiedAppOwner();
+    }
+
+    // Owner Modification Requests History (strictly owner-only)
+    match /ownerModRequests/{reqId} {
+      allow get: if isValidId(reqId) && isVerifiedAppOwner();
+      allow list: if isVerifiedAppOwner() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(reqId) &&
+        isVerifiedAppOwner() &&
+        isValidOwnerModificationRequest(incoming(), reqId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(reqId) &&
+        isVerifiedAppOwner() &&
+        isValidOwnerModificationRequest(incoming(), reqId) &&
+        incoming().reqId == existing().reqId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['promptText', 'appliedSummary', 'targetKind', 'updatedAt']);
+      allow delete: if isValidId(reqId) && isVerifiedAppOwner();
+    }
+
+    // Owner-Managed Private Share Links (single-doc get by exact unguessable linkId; list/create/update/delete strictly owner-only)
+    match /privateLinks/{linkId} {
+      allow get: if isValidPrivateLinkId(linkId);
+      allow list: if isVerifiedAppOwner() && existing().linkId is string;
+      allow create: if isValidPrivateLinkId(linkId) &&
+        isVerifiedAppOwner() &&
+        isValidPrivateAccessLink(incoming(), linkId) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidPrivateLinkId(linkId) &&
+        isVerifiedAppOwner() &&
+        isValidPrivateAccessLink(incoming(), linkId) &&
+        incoming().linkId == existing().linkId &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'label',
+          'isActive',
+          'customGreetingTe',
+          'targetUrl',
+          'updatedAt'
+        ]);
+      allow delete: if isValidPrivateLinkId(linkId) && isVerifiedAppOwner();
+    }
+
+    // Private User Profile (PII-isolated)
+    match /users/{userId}/private/{docId} {
+      allow get: if isValidId(userId) && docId == 'profile' && isVerifiedOwner(userId);
+      allow create: if isValidId(userId) &&
+        docId == 'profile' &&
+        isVerifiedOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        docId == 'profile' &&
+        isVerifiedOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'email',
+          'preferredLanguage',
+          'totalSavedSessions',
+          'totalDownloadedPlaces',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && docId == 'profile' && isVerifiedOwner(userId);
+    }
+
+    // Saved User Sessions (for cross-session memory on every app open)
+    match /users/{userId}/sessions/{sessionId} {
+      allow get: if isValidId(userId) && isValidId(sessionId) && isVerifiedOwner(userId);
+      allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(userId) &&
+        isValidId(sessionId) &&
+        isVerifiedOwner(userId) &&
+        isValidSavedSession(incoming(), userId, sessionId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isValidId(sessionId) &&
+        isVerifiedOwner(userId) &&
+        isValidSavedSession(incoming(), userId, sessionId) &&
+        incoming().sessionId == existing().sessionId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'mode',
+            'placeName',
+            'latitude',
+            'longitude',
+            'summary',
+            'turnsText',
+            'keyFacts',
+            'fileNames',
+            'turnCount',
+            'audioDurationSec',
+            'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(userId) && isValidId(sessionId) && isVerifiedOwner(userId);
+    }
+
+    // Downloaded Offline Place Packs
+    match /users/{userId}/placePacks/{placeId} {
+      allow get: if isValidId(userId) && isValidId(placeId) && isVerifiedOwner(userId);
+      allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(userId) &&
+        isValidId(placeId) &&
+        isVerifiedOwner(userId) &&
+        isValidOfflinePlacePack(incoming(), userId, placeId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isValidId(placeId) &&
+        isVerifiedOwner(userId) &&
+        isValidOfflinePlacePack(incoming(), userId, placeId) &&
+        incoming().placeId == existing().placeId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name',
+            'address',
+            'centerLat',
+            'centerLon',
+            'radiusMeters',
+            'overviewTe',
+            'overviewEn',
+            'ambientAudioNotes',
+            'landmarks',
+            'hazards',
+            'directionalViews',
+            'contentHash',
+            'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(userId) && isValidId(placeId) && isVerifiedOwner(userId);
+    }
+  }
+}

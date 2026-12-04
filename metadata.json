@@ -1,0 +1,13 @@
+{
+  "name": "Bhuvanesh's Sanskrit AI Friend",
+  "description": "భువనేష్ సంస్కృత ఏఐ ఫ్రెండ్ — Real-time voice and vision Sanskrit companion speaking natural Telugu.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "geolocation",
+    "display-capture"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

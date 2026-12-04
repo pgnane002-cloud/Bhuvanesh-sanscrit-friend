@@ -1,0 +1,457 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and offline preference summary.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["te-IN", "en-IN", "sa-IN"]
+        },
+        "totalSavedSessions": {
+          "type": "integer"
+        },
+        "totalDownloadedPlaces": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "SavedSession": {
+      "title": "SavedSession",
+      "description": "User conversation session saved inside the user's account for cross-session recall.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["normal", "walking", "navigation", "music"]
+        },
+        "placeName": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "latitude": {
+          "type": "number"
+        },
+        "longitude": {
+          "type": "number"
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "turnsText": {
+          "type": "string",
+          "maxLength": 24000
+        },
+        "keyFacts": {
+          "type": "array"
+        },
+        "fileNames": {
+          "type": "array"
+        },
+        "turnCount": {
+          "type": "integer"
+        },
+        "audioDurationSec": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "sessionId",
+        "ownerId",
+        "title",
+        "mode",
+        "summary",
+        "turnCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OfflinePlacePack": {
+      "title": "OfflinePlacePack",
+      "description": "Downloaded surroundings scan pack for instant offline recall when revisiting a place.",
+      "type": "object",
+      "properties": {
+        "placeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "centerLat": {
+          "type": "number"
+        },
+        "centerLon": {
+          "type": "number"
+        },
+        "radiusMeters": {
+          "type": "number"
+        },
+        "overviewTe": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "overviewEn": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "ambientAudioNotes": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "landmarks": {
+          "type": "array"
+        },
+        "hazards": {
+          "type": "array"
+        },
+        "directionalViews": {
+          "type": "object"
+        },
+        "contentHash": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "placeId",
+        "ownerId",
+        "name",
+        "centerLat",
+        "centerLon",
+        "radiusMeters",
+        "overviewTe",
+        "contentHash",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AppOwner": {
+      "title": "AppOwner",
+      "description": "Verified co-owner registry controlling access to live app modification and Google AI Studio tools.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "addedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "displayName", "addedByUid", "createdAt", "updatedAt"]
+    },
+    "PublicAppSettings": {
+      "title": "PublicAppSettings",
+      "description": "Publicly readable, owner-only writable live application configuration applied to anyone opening the shared app link.",
+      "type": "object",
+      "properties": {
+        "configId": {
+          "type": "string",
+          "enum": ["settings"]
+        },
+        "appTitle": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "welcomeBannerTe": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "publicAppUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "accentTheme": {
+          "type": "string",
+          "enum": ["amber", "emerald", "sky", "violet"]
+        },
+        "customSystemPrompt": {
+          "type": "string",
+          "maxLength": 2500
+        },
+        "voiceRate": {
+          "type": "number"
+        },
+        "activeInviteCode": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "privateLinkOnly": {
+          "type": "boolean"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "configId",
+        "appTitle",
+        "publicAppUrl",
+        "accentTheme",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OwnerStudioConfig": {
+      "title": "OwnerStudioConfig",
+      "description": "Owner-only Google AI Studio link and change prompt workspace.",
+      "type": "object",
+      "properties": {
+        "configId": {
+          "type": "string",
+          "enum": ["ownerStudio"]
+        },
+        "aiStudioUrl": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "lastChangePrompt": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["configId", "aiStudioUrl", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "OwnerModificationRequest": {
+      "title": "OwnerModificationRequest",
+      "description": "History of owner-requested AI application modifications and AI Studio prompts.",
+      "type": "object",
+      "properties": {
+        "reqId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "promptText": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "appliedSummary": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "targetKind": {
+          "type": "string",
+          "enum": ["live_settings", "ai_studio_prompt"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "reqId",
+        "ownerId",
+        "promptText",
+        "targetKind",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PrivateAccessLink": {
+      "title": "PrivateAccessLink",
+      "description": "Owner-managed private share link for WhatsApp or any messaging service; anyone holding an active unguessable linkId can access app features.",
+      "type": "object",
+      "properties": {
+        "linkId": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "customGreetingTe": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "targetUrl": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "linkId",
+        "label",
+        "isActive",
+        "targetUrl",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profile isolated per authenticated user."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/SavedSession" },
+      "description": "Saved user conversation sessions for instant cross-session context."
+    },
+    "/users/{userId}/placePacks/{placeId}": {
+      "schema": { "$ref": "#/entities/OfflinePlacePack" },
+      "description": "Downloaded place intelligence packs synced across user devices."
+    },
+    "/appOwners/{ownerUid}": {
+      "schema": { "$ref": "#/entities/AppOwner" },
+      "description": "Verified co-owners authorized to modify live settings and open Google AI Studio."
+    },
+    "/appConfig/{configId}": {
+      "schema": { "$ref": "#/entities/PublicAppSettings" },
+      "description": "Singleton application configuration documents ('settings' public live config; 'ownerStudio' owner-only AI Studio workspace)."
+    },
+    "/ownerModRequests/{reqId}": {
+      "schema": { "$ref": "#/entities/OwnerModificationRequest" },
+      "description": "Owner-only log of live modifications and AI Studio change prompts."
+    },
+    "/privateLinks/{linkId}": {
+      "schema": { "$ref": "#/entities/PrivateAccessLink" },
+      "description": "Owner-created and owner-updated private access links shareable on WhatsApp or any service."
+    }
+  }
+}
